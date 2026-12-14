@@ -1,114 +1,64 @@
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import Cropper from 'react-easy-crop';
-import { X, Check } from 'lucide-react';
+import type { Area, Point } from 'react-easy-crop';
+import { Check, RotateCw, X } from 'lucide-react';
+import { CropAreaPixels, RotationAngle } from '../types/PhotoType';
 
 interface ImageCropperProps {
   imageUrl: string;
   aspectRatio: number;
-  onCropComplete: (croppedArea: any, croppedAreaPixels: any) => void;
+  initialRotation?: RotationAngle;
+  onCropComplete: (croppedAreaPixels: CropAreaPixels, rotation: RotationAngle) => void;
   onCancel: () => void;
-}
-
-// 创建图片对象
-const createImage = (url: string): Promise<HTMLImageElement> =>
-  new Promise((resolve, reject) => {
-    const image = new Image();
-    image.addEventListener('load', () => resolve(image));
-    image.addEventListener('error', error => reject(error));
-    image.src = url;
-  });
-
-// 获取图片类型
-const getImageType = (url: string): string => {
-  if (url.toLowerCase().includes('.png') || url.toLowerCase().includes('image/png')) {
-    return 'image/png';
-  }
-  return 'image/jpeg';
-};
-
-// 获取裁剪后的图片
-async function getCroppedImg(
-  imageSrc: string,
-  pixelCrop: { x: number; y: number; width: number; height: number }
-): Promise<string> {
-  const image = await createImage(imageSrc);
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d', { alpha: true });
-
-  if (!ctx) {
-    throw new Error('No 2d context');
-  }
-
-  // 设置画布尺寸
-  canvas.width = pixelCrop.width;
-  canvas.height = pixelCrop.height;
-
-  // 清除画布并确保背景透明
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  // 绘制裁剪的图片
-  ctx.drawImage(
-    image,
-    pixelCrop.x,
-    pixelCrop.y,
-    pixelCrop.width,
-    pixelCrop.height,
-    0,
-    0,
-    pixelCrop.width,
-    pixelCrop.height
-  );
-
-  // 获取图片类型
-  const imageType = getImageType(imageSrc);
-  
-  // 返回 base64 格式的图片数据
-  return canvas.toDataURL(imageType, 1.0);
 }
 
 export const ImageCropper: React.FC<ImageCropperProps> = ({
   imageUrl,
   aspectRatio,
+  initialRotation = 0,
   onCropComplete,
-  onCancel
+  onCancel,
 }) => {
-  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
-  const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+  const [rotation, setRotation] = useState<RotationAngle>(initialRotation);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<CropAreaPixels | null>(null);
 
-  const handleCropComplete = useCallback(async (_: any, croppedAreaPixels: any) => {
-    setCroppedAreaPixels(croppedAreaPixels);
+  const handleCropComplete = useCallback((_: Area, areaPixels: Area) => {
+    setCroppedAreaPixels(areaPixels);
   }, []);
 
-  const handleSave = useCallback(async () => {
-    try {
-      if (croppedAreaPixels) {
-        const croppedImage = await getCroppedImg(imageUrl, croppedAreaPixels);
-        onCropComplete(croppedImage, croppedAreaPixels);
-      }
-    } catch (e) {
-      console.error('Error cropping image:', e);
+  const handleRotate90 = () => {
+    setRotation((prev) => (((prev + 90) % 360) as RotationAngle));
+  };
+
+  const handleSave = () => {
+    if (croppedAreaPixels) {
+      onCropComplete(croppedAreaPixels, rotation);
     }
-  }, [croppedAreaPixels, imageUrl, onCropComplete]);
+  };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg w-full max-w-4xl overflow-hidden flex flex-col">
-        <div className="p-4 border-b flex justify-between items-center">
-          <h2 className="text-xl font-semibold">裁剪照片</h2>
-          <button 
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl w-full max-w-4xl overflow-hidden flex flex-col shadow-2xl">
+        <div className="px-5 py-3.5 border-b flex justify-between items-center">
+          <h2 className="text-lg font-semibold text-gray-900">裁剪与旋转照片</h2>
+          <button
+            type="button"
             onClick={onCancel}
-            className="p-1 rounded-full hover:bg-gray-100"
+            className="p-1.5 rounded-full hover:bg-gray-100 text-gray-500"
+            aria-label="关闭裁剪窗口"
           >
-            <X className="w-6 h-6" />
+            <X className="w-5 h-5" />
           </button>
         </div>
-        
-        <div className="flex-grow relative h-[60vh]">
+
+        <div className="flex-grow relative h-[58vh] bg-gray-900">
           <Cropper
             image={imageUrl}
             crop={crop}
             zoom={zoom}
+            rotation={rotation}
             aspect={aspectRatio}
             onCropChange={setCrop}
             onCropComplete={handleCropComplete}
@@ -116,34 +66,47 @@ export const ImageCropper: React.FC<ImageCropperProps> = ({
             objectFit="contain"
           />
         </div>
-        
-        <div className="p-4 border-t flex justify-between items-center">
-          <div className="flex items-center space-x-4">
-            <label className="text-sm text-gray-600">缩放:</label>
-            <input
-              type="range"
-              value={zoom}
-              min={1}
-              max={3}
-              step={0.1}
-              aria-labelledby="Zoom"
-              onChange={(e) => setZoom(Number(e.target.value))}
-              className="w-32"
-            />
+
+        <div className="px-5 py-3.5 border-t flex flex-wrap gap-3 justify-between items-center bg-gray-50">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <label className="text-sm text-gray-600">缩放:</label>
+              <input
+                type="range"
+                value={zoom}
+                min={1}
+                max={3}
+                step={0.05}
+                aria-label="缩放比例"
+                onChange={(e) => setZoom(Number(e.target.value))}
+                className="w-28 sm:w-36 accent-blue-500"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleRotate90}
+              className="px-3 py-1.5 text-sm bg-white border border-gray-300 hover:bg-gray-100 rounded-lg text-gray-700 font-medium flex items-center gap-1.5 transition-colors"
+            >
+              <RotateCw className="w-4 h-4" />
+              旋转 90° ({rotation}°)
+            </button>
           </div>
-          
+
           <div className="flex space-x-2">
             <button
+              type="button"
               onClick={onCancel}
-              className="px-4 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-gray-800 font-medium transition-colors"
+              className="px-4 py-2 bg-white border border-gray-300 hover:bg-gray-100 rounded-lg text-gray-700 text-sm font-medium transition-colors"
             >
               取消
             </button>
             <button
+              type="button"
               onClick={handleSave}
-              className="px-4 py-2 bg-blue-500 hover:bg-blue-600 rounded-lg text-white font-medium transition-colors flex items-center"
+              disabled={!croppedAreaPixels}
+              className="px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:bg-gray-300 rounded-lg text-white text-sm font-medium transition-colors flex items-center"
             >
-              <Check className="w-4 h-4 mr-2" />
+              <Check className="w-4 h-4 mr-1.5" />
               确认裁剪
             </button>
           </div>

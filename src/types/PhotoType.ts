@@ -20,18 +20,56 @@ export interface BackgroundOption {
   description: string;
 }
 
-export interface AppState {
-  selectedPhotoType: PhotoType | null;
-  selectedContainerType: ContainerType | null;
-  lineColor: string;
-  uploadedImage: File | null;
-  previewUrl: string | null;
-  processedImageUrl: string | null;
-  isProcessing: boolean;
-  error: string | null;
-  showCropper: boolean;
-  originalImageUrl: string | null;
-  croppedImageUrl: string | null;
-  hasTransparentBackground: boolean;
-  selectedBackground: BackgroundOption | null;
+export type LineStyle = 'solid' | 'dashed' | 'crop-marks';
+
+export type GapPreset = 'none' | 'normal' | 'wide';
+
+export type ExportFormat = 'jpeg' | 'png';
+
+export type RotationAngle = 0 | 90 | 180 | 270;
+
+export interface CropAreaPixels {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface CropConfig {
+  sx: number;
+  sy: number;
+  sWidth: number;
+  sHeight: number;
+  rotation?: RotationAngle;
+}
+
+export interface MattingConfig {
+  enabled: boolean;
+  tolerance: number;
+  feather: number;
+}
+
+export interface LayoutTilePosition {
+  x: number;
+  y: number;
+  row: number;
+  col: number;
+}
+
+export interface LayoutSpec {
+  containerWidthPx: number;
+  containerHeightPx: number;
+  containerWidthCm: number;
+  containerHeightCm: number;
+  rotatedContainer: boolean;
+  photoWidthPx: number;
+  photoHeightPx: number;
+  photosPerRow: number;
+  photosPerColumn: number;
+  count: number;
+  marginX: number;
+  marginY: number;
+  gapX: number;
+  gapY: number;
+  positions: LayoutTilePosition[];
 }
